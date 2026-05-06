@@ -1,17 +1,10 @@
-type SupportedSite = "nytimes" | "foxnews" | "cnn" | "buzzfeed";
-
-type LogState = {
-    url: string | null;
-    at: number;
-};
-
-export const LOG_COOLDOWN_MS = 1000;
+import {SUPPORTED_SITES, SupportedSite} from "@/entrypoints/content/index.ts";
 
 const STORY_CONTAINER_SELECTORS: Record<SupportedSite, string> = {
-    nytimes: "article, .story-wrapper, .story-body, section[class*='story'], div[class*='story']",
-    foxnews: "article.article, article, [class*='article'], [class*='story']",
-    cnn: "article, [class*='container__item'], [class*='lead-package'], [class*='lead-plus-headlines'], [class*='card']",
-    buzzfeed: "article.card.story-card, article[class*='story-card'], article[class*='singleCard_feedArticle'], article, [class*='feed-card']",
+    "nytimes.com": "article, .story-wrapper, .story-body, section[class*='story'], div[class*='story']",
+    "foxnews.com": "article.article, article, [class*='article'], [class*='story']",
+    "cnn.com": "article, [class*='container__item'], [class*='lead-package'], [class*='lead-plus-headlines'], [class*='card']",
+    "buzzfeed.com": "article.card.story-card, article[class*='story-card'], article[class*='singleCard_feedArticle'], article, [class*='feed-card']",
 };
 
 const EXCLUDED_TEXT_PATTERNS = [
@@ -61,34 +54,11 @@ const UTILITY_PATH_PATTERNS = [
     /^\/crosswords(?:\/|$)/,
 ];
 
-export function createLogState(): LogState {
-    return { url: null, at: 0 };
-}
-
-export function shouldSkipDuplicateLog(state: LogState, url: string, now: number): boolean {
-    return url === state.url && now - state.at < LOG_COOLDOWN_MS;
-}
-
-export function rememberLoggedUrl(state: LogState, url: string, now: number): void {
-    state.url = url;
-    state.at = now;
-}
-
 export function getSupportedSite(hostname: string): SupportedSite | null {
-    if (hostname.endsWith("nytimes.com")) {
-        return "nytimes";
-    }
-
-    if (hostname.endsWith("foxnews.com")) {
-        return "foxnews";
-    }
-
-    if (hostname.endsWith("cnn.com")) {
-        return "cnn";
-    }
-
-    if (hostname.endsWith("buzzfeed.com")) {
-        return "buzzfeed";
+    for (const site of SUPPORTED_SITES) {
+        if (hostname.endsWith(site)) {
+            return site;
+        }
     }
 
     return null;
@@ -96,31 +66,26 @@ export function getSupportedSite(hostname: string): SupportedSite | null {
 
 export function getHoveredHeadlineUrl(anchor: HTMLAnchorElement, site: SupportedSite): string | null {
     const rawHref = anchor.getAttribute("href")?.trim();
-
     if (!rawHref || isIgnoredHref(rawHref)) {
         return null;
     }
 
     const url = toArticleUrl(anchor.href, site);
-
     if (!url) {
         return null;
     }
 
     const storyContainer = getStoryContainer(anchor, site);
-
     if (isExcludedContext(anchor, storyContainer, url, site)) {
         return null;
     }
 
     const headlineText = getHeadlineText(anchor);
-
     if (!isHeadlineLikeText(headlineText)) {
         return null;
     }
 
     const score = scoreHeadlineCandidate(anchor, storyContainer, headlineText, url, site);
-
     if (score < 4) {
         return null;
     }
@@ -141,28 +106,18 @@ function toArticleUrl(href: string, site: SupportedSite): URL | null {
         return null;
     }
 
-    if (![
-        "http:",
-        "https:",
-    ].includes(url.protocol)) {
+    if (!["http:", "https:",].includes(url.protocol)) {
         return null;
-    }
-
-    if (getSupportedSite(url.hostname) !== site) {
+    } else if (getSupportedSite(url.hostname) !== site) {
         return null;
     }
 
     const segments = getPathSegments(url);
-
     if (segments.length < 2) {
         return null;
-    }
-
-    if (UTILITY_PATH_PATTERNS.some((pattern) => pattern.test(url.pathname))) {
+    } else if (UTILITY_PATH_PATTERNS.some((pattern) => pattern.test(url.pathname))) {
         return null;
-    }
-
-    if (url.searchParams.has("open_comments")) {
+    } else if (url.searchParams.has("open_comments")) {
         return null;
     }
 
@@ -186,44 +141,34 @@ function isExcludedContext(
     if (EXCLUDED_TEXT_PATTERNS.some((pattern) => pattern.test(rawText))) {
         return true;
     }
-
     if (CREDIT_TEXT_PATTERNS.some((pattern) => pattern.test(rawText))) {
         return true;
     }
-
     if (/^\d+$/.test(rawText)) {
         return true;
     }
-
     if (isLikelyByline(rawText)) {
         return true;
     }
-
     if (/comment/i.test(lowerText) || /open_comments=on/i.test(url.search)) {
         return true;
     }
-
     if (/(author|byline|credit|caption|comment|comments|meta|stats)/i.test(classBlob)) {
         return true;
     }
-
     if (anchor.closest("footer")) {
         return true;
     }
-
     if (!storyContainer && anchor.closest("header, nav")) {
         return true;
     }
-
     if (anchor.closest("[aria-label*='advert' i], [id*='advert' i], [class*='advert' i], [id^='ad-'], [class^='ad-'], [class*=' ad-']")) {
         return true;
     }
-
     if (anchor.closest("[aria-label*='pagination' i], [class*='pagination' i], [class*='pager' i]")) {
         return true;
     }
-
-    if (site === "cnn") {
+    if (site === "cnn.com") {
         const anchorClass = anchor.className.toString();
 
         if (/container__link--type-(video|vertical-video|card)/.test(anchorClass)) {
@@ -231,12 +176,11 @@ function isExcludedContext(
         }
     }
 
-    return site === "foxnews" && url.pathname.startsWith("/video");
+    return site === "foxnews.com" && url.pathname.startsWith("/video");
 }
 
 function getHeadlineText(anchor: HTMLAnchorElement): string {
     const heading = anchor.querySelector("h1, h2, h3, h4, h5, h6") ?? anchor.closest("h1, h2, h3, h4, h5, h6");
-
     if (heading) {
         return cleanText(heading.textContent ?? "");
     }
@@ -248,7 +192,6 @@ function isHeadlineLikeText(text: string): boolean {
     if (!text) {
         return false;
     }
-
     if (EXCLUDED_TEXT_PATTERNS.some((pattern) => pattern.test(text))) {
         return false;
     }
@@ -258,7 +201,6 @@ function isHeadlineLikeText(text: string): boolean {
     if (words.length < 3 && text.length < 24) {
         return false;
     }
-
     if (words.length < 4 && text.length < 18) {
         return false;
     }
@@ -268,49 +210,36 @@ function isHeadlineLikeText(text: string): boolean {
     return !(uppercaseRatio > 0.8 && words.length <= 4 && text.length < 26);
 }
 
-function scoreHeadlineCandidate(
-    anchor: HTMLAnchorElement,
-    storyContainer: Element | null,
-    headlineText: string,
-    url: URL,
-    site: SupportedSite,
-): number {
+function scoreHeadlineCandidate(anchor: HTMLAnchorElement, storyContainer: Element | null,
+                                headlineText: string, url: URL, site: SupportedSite): number {
     let score = 0;
     const words = headlineText.split(/\s+/).filter(Boolean);
 
     if (storyContainer) {
         score += 2;
     }
-
     if (anchor.closest("main")) {
         score += 1;
     }
-
     if (anchor.closest("article")) {
         score += 1;
     }
-
     if (anchor.querySelector("h1, h2, h3, h4, h5, h6") || anchor.closest("h1, h2, h3, h4, h5, h6")) {
         score += 3;
     }
-
     if (headlineText.length >= 30 || words.length >= 5) {
         score += 1;
     }
-
     if (looksLikeArticlePath(url)) {
         score += 1;
     }
-
-    if (site === "nytimes" && storyContainer && /story-(wrapper|body)/i.test(getAttributeBlob(storyContainer))) {
+    if (site === "nytimes.com" && storyContainer && /story-(wrapper|body)/i.test(getAttributeBlob(storyContainer))) {
         score += 1;
     }
-
-    if (site === "foxnews" && anchor.closest("h1.title, h2.title, h3.title")) {
+    if (site === "foxnews.com" && anchor.closest("h1.title, h2.title, h3.title")) {
         score += 2;
     }
-
-    if (site === "cnn") {
+    if (site === "cnn.com") {
         const anchorClass = anchor.className.toString();
 
         if (/container__link--type-(article|live-story)/.test(anchorClass)) {
@@ -319,8 +248,7 @@ function scoreHeadlineCandidate(
             score += 1;
         }
     }
-
-    if (site === "buzzfeed") {
+    if (site === "buzzfeed.com") {
         const anchorClass = anchor.className.toString();
 
         if (/js-card__link/.test(anchorClass)) {
@@ -384,5 +312,3 @@ function getUppercaseRatio(value: string): number {
 function isLikelyByline(text: string): boolean {
     return /^[A-Z][a-z'’.-]+(?: [A-Z][a-z'’.-]+){1,2}$/.test(text);
 }
-
-
