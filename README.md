@@ -9,6 +9,12 @@ Built with [WXT](https://wxt.dev/guide/introduction.html), [React](https://react
 - Fox News
 - CNN
 - BuzzFeed
+- BBC
+- Forbes
+- ABC News
+- The Daily Beast
+- NBC News
+- Many More
 
 ## How It Works
 1. Hover over a headline on a supported site
