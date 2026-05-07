@@ -3,7 +3,7 @@ const TOOLTIP_STYLE_ID = "declickify-tooltip-styles";
 
 export type TooltipController = {
     showLoading: (anchor: HTMLAnchorElement) => void;
-    showHeadline: (anchor: HTMLAnchorElement, headline: string) => void;
+    showHeadline: (anchor: HTMLAnchorElement, headline: string, clickbaitScore: number | null) => void;
     showNotClickbait: (anchor: HTMLAnchorElement) => void;
     hide: () => void;
     reposition: (anchor: HTMLAnchorElement) => void;
@@ -31,7 +31,10 @@ export function createTooltipController(): TooltipController {
     loadingBar.className = "declickify__loading";
     loadingBar.innerHTML = "<div class=\"declickify__loading-bar\"></div>";
 
-    tooltip.append(badge, title, body, loadingBar);
+    const scores = document.createElement("div");
+    scores.className = "declickify__scores";
+
+    tooltip.append(badge, title, body, scores, loadingBar);
     document.documentElement.append(tooltip);
 
     const setVisible = (visible: boolean) => {
@@ -68,10 +71,22 @@ export function createTooltipController(): TooltipController {
         tooltip.style.top = `${Math.round(top)}px`;
     };
 
-    const show = (anchor: HTMLAnchorElement, nextTitle: string, nextBody: string, loading: boolean) => {
+    const show = (
+        anchor: HTMLAnchorElement,
+        nextTitle: string,
+        nextBody: string,
+        loading: boolean,
+        clickbaitScore: number | null = null,
+    ) => {
         title.textContent = nextTitle;
         body.textContent = nextBody;
         loadingBar.hidden = !loading;
+        if (clickbaitScore != null) {
+            scores.hidden = false;
+            scores.textContent = `Clickbait: ${clickbaitScore}% `;
+        } else {
+            scores.hidden = true;
+        }
         setVisible(true);
         updatePosition(anchor);
     };
@@ -82,8 +97,8 @@ export function createTooltipController(): TooltipController {
         showLoading: (anchor) => {
             show(anchor, "Checking headline…", "Generating a clearer summary.", true);
         },
-        showHeadline: (anchor, headline) => {
-            show(anchor, "Improved headline", headline, false);
+        showHeadline: (anchor, headline, clickbaitScore) => {
+            show(anchor, "Improved headline", headline, false, clickbaitScore);
         },
         showNotClickbait: (anchor) => {
             show(anchor, "Headline check", "Not clickbait", false);
@@ -170,6 +185,13 @@ function injectTooltipStyles(): void {
             background: linear-gradient(90deg, #4ade80 0%, #22c55e 45%, #86efac 100%);
             animation: declickify-loading 1s ease-in-out infinite;
             transform-origin: left;
+        }
+
+        #${TOOLTIP_ID} .declickify__scores {
+            margin-top: 8px;
+            font-size: 11px;
+            color: rgba(248, 250, 252, 0.6);
+            font-variant-numeric: tabular-nums;
         }
 
         @keyframes declickify-loading {

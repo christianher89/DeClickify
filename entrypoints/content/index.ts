@@ -1,6 +1,6 @@
 import {getHoveredHeadlineUrl, getSupportedSite} from "./headlines";
 import {createTooltipController} from "./tooltip.ts";
-import {analyzeHeadline, HeadlineAnalysis} from "@/entrypoints/content/analyzer.ts";
+import {analyzeHeadline, HeadlineAnalysis} from "./analyzer.ts";
 
 
 export const SUPPORTED_SITES = ["nytimes.com", "foxnews.com", "cnn.com", "buzzfeed.com"] as const;
@@ -87,7 +87,7 @@ export default defineContentScript({
 
         const renderAnalysis = (anchor: HTMLAnchorElement, analysis: HeadlineAnalysis) => {
             if (analysis.isClickbait && analysis.accurateHeadline) {
-                tooltip.showHeadline(anchor, analysis.accurateHeadline);
+                tooltip.showHeadline(anchor, analysis.accurateHeadline, analysis.clickbaitScore);
                 return;
             }
 
