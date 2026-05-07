@@ -1,6 +1,8 @@
-const HF_TOKEN = import.meta.env.VITE_HF_TOKEN as string;
-const HF_API_URL = "https://router.huggingface.co/v1/chat/completions";
+import { InferenceClient } from "@huggingface/inference";
 import { Readability } from "@mozilla/readability";
+
+const HF_TOKEN = import.meta.env.VITE_HF_TOKEN as string;
+const client = new InferenceClient(HF_TOKEN);
 
 export type HeadlineAnalysis = {
     isClickbait: boolean;
@@ -41,19 +43,18 @@ async function fetchArticleContent(url: string): Promise<{ headline: string; bod
     }
 }
 
-async function classifyHeadline(headline: string, body: string): Promise<{ clickbaitScore: number; }> {
-    const response = await fetch(HF_API_URL, {
-        method: "POST",
-        headers: {
-            "Authorization": `Bearer ${HF_TOKEN}`,
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-            model: "meta-llama/Llama-3.3-70B-Instruct:groq",
-            messages: [
-                {
-                    role: "system",
-                    content: `You are a clickbait detection system.
+async function classifyHeadline(
+    headline: string,
+    body: string
+): Promise<{ clickbaitScore: number }> {
+
+    const response = await client.chatCompletion({
+        provider: "groq",
+        model: "meta-llama/Llama-3.3-70B-Instruct",
+        messages: [
+            {
+                role: "system",
+                content: `You are a clickbait detection system.
 
 Respond ONLY with valid JSON:
 {
@@ -70,46 +71,67 @@ Clickbait includes:
 - exaggeration
 - emotional bait
 - missing key details
-- curiosity gaps`,
-                },
-                {
-                    role: "user",
-                    content: `Headline: "${headline}"\n\nArticle: ${body.slice(0, 500)}`,
-                },
-            ],
-            max_tokens: 60,
-        }),
+- curiosity gaps`
+            },
+            {
+                role: "user",
+                content: `Headline: "${headline}"\n\nArticle: ${body.slice(0, 500)}`
+            }
+        ],
+        max_tokens: 60
     });
 
-    const data = await response.json();
-    return JSON.parse(data.choices[0].message.content.trim());
+    const content = response.choices?.[0]?.message?.content;
+
+    if (!content) {
+        throw new Error("Empty LLM response");
+    }
+
+    try {
+        return JSON.parse(content);
+    } catch (error) {
+        console.error("Failed to parse classification JSON:", content);
+        throw error;
+    }
 }
 
-async function rewriteHeadline(headline: string, body: string): Promise<string> {
-    const response = await fetch(HF_API_URL, {
-        method: "POST",
-        headers: {
-            "Authorization": `Bearer ${HF_TOKEN}`,
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-            model: "meta-llama/Llama-3.3-70B-Instruct:groq",
-            messages: [
-                {
-                    role: "system",
-                    content: `Rewrite this clickbait headline as one factual sentence under 80 characters. Use specific names, numbers, and outcomes from the article. Respond with only the rewritten headline, nothing else.`,
-                },
-                {
-                    role: "user",
-                    content: `Headline: "${headline}"\n\nArticle: ${body.slice(0, 1000)}`,
-                },
-            ],
-            max_tokens: 100,
-        }),
+async function rewriteHeadline(
+    headline: string,
+    body: string
+): Promise<string> {
+
+    const response = await client.chatCompletion({
+        provider: "groq",
+        model: "meta-llama/Llama-3.3-70B-Instruct",
+        messages: [
+            {
+                role: "system",
+                content: `Rewrite this headline into a factual, informative headline.
+
+Requirements:
+- Preserve important names, entities, and outcomes
+- Remove emotional manipulation and curiosity gaps
+- Keep the headline concise but informative
+- Use specific details when possible
+- Under 80 characters
+
+Respond ONLY with the rewritten headline.`
+            },
+            {
+                role: "user",
+                content: `Headline: "${headline}"\n\nArticle: ${body.slice(0, 1000)}`
+            }
+        ],
+        max_tokens: 100
     });
 
-    const data = await response.json();
-    return data.choices[0].message.content.trim();
+    const content = response.choices?.[0]?.message?.content;
+
+    if (!content) {
+        throw new Error("Empty rewrite response");
+    }
+
+    return content.trim();
 }
 
 export async function analyzeHeadline(url: string): Promise<HeadlineAnalysis> {
