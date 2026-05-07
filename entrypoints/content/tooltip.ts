@@ -1,5 +1,5 @@
-const TOOLTIP_ID = "clickbait-detector-tooltip";
-const TOOLTIP_STYLE_ID = "clickbait-detector-tooltip-styles";
+const TOOLTIP_ID = "declickify-tooltip";
+const TOOLTIP_STYLE_ID = "declickify-tooltip-styles";
 
 export type TooltipController = {
     showLoading: (anchor: HTMLAnchorElement) => void;
@@ -18,18 +18,18 @@ export function createTooltipController(): TooltipController {
     tooltip.setAttribute("aria-live", "polite");
 
     const badge = document.createElement("div");
-    badge.className = "clickbait-detector__badge";
-    badge.textContent = "Clickbait Detector";
+    badge.className = "declickify__badge";
+    badge.textContent = "DeClickify";
 
     const title = document.createElement("div");
-    title.className = "clickbait-detector__title";
+    title.className = "declickify__title";
 
     const body = document.createElement("div");
-    body.className = "clickbait-detector__body";
+    body.className = "declickify__body";
 
     const loadingBar = document.createElement("div");
-    loadingBar.className = "clickbait-detector__loading";
-    loadingBar.innerHTML = "<div class=\"clickbait-detector__loading-bar\"></div>";
+    loadingBar.className = "declickify__loading";
+    loadingBar.innerHTML = "<div class=\"declickify__loading-bar\"></div>";
 
     tooltip.append(badge, title, body, loadingBar);
     document.documentElement.append(tooltip);
@@ -134,7 +134,7 @@ function injectTooltipStyles(): void {
             transform: translateY(0);
         }
 
-        #${TOOLTIP_ID} .clickbait-detector__badge {
+        #${TOOLTIP_ID} .declickify__badge {
             margin-bottom: 8px;
             color: #86efac;
             font-size: 11px;
@@ -143,19 +143,19 @@ function injectTooltipStyles(): void {
             text-transform: uppercase;
         }
 
-        #${TOOLTIP_ID} .clickbait-detector__title {
+        #${TOOLTIP_ID} .declickify__title {
             margin-bottom: 4px;
             font-size: 13px;
             font-weight: 700;
         }
 
-        #${TOOLTIP_ID} .clickbait-detector__body {
+        #${TOOLTIP_ID} .declickify__body {
             font-size: 13px;
             color: rgba(248, 250, 252, 0.94);
             text-wrap: balance;
         }
 
-        #${TOOLTIP_ID} .clickbait-detector__loading {
+        #${TOOLTIP_ID} .declickify__loading {
             margin-top: 10px;
             overflow: hidden;
             border-radius: 999px;
@@ -163,16 +163,16 @@ function injectTooltipStyles(): void {
             height: 4px;
         }
 
-        #${TOOLTIP_ID} .clickbait-detector__loading-bar {
+        #${TOOLTIP_ID} .declickify__loading-bar {
             width: 45%;
             height: 100%;
             border-radius: inherit;
             background: linear-gradient(90deg, #4ade80 0%, #22c55e 45%, #86efac 100%);
-            animation: clickbait-detector-loading 1s ease-in-out infinite;
+            animation: declickify-loading 1s ease-in-out infinite;
             transform-origin: left;
         }
 
-        @keyframes clickbait-detector-loading {
+        @keyframes declickify-loading {
             0% {
                 transform: translateX(-100%);
             }

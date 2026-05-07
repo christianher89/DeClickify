@@ -134,7 +134,7 @@ export default defineContentScript({
                     return;
                 }
 
-                console.error("Clickbait Detector failed to analyze headline", error);
+                console.error("DeClickify failed to analyze headline", error);
                 tooltip.hide();
             });
         };

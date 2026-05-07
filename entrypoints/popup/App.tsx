@@ -5,8 +5,8 @@ export default function App() {
 
     return (
         <>
-            <img src={logo} className="logo" alt="Clickbait Detector Logo"/>
-            <h2>Clickbait Detector</h2>
+            <img src={logo} className="logo" alt="DeClickify Logo"/>
+            <h2>DeClickify</h2>
             <div className="card">
                 Detecting Clickbait...
             </div>

@@ -1,5 +1,5 @@
 {
-  "name": "clickbait-detector",
+  "name": "declickify",
   "description": "A browser extension that detects clickbait headlines.",
   "private": true,
   "version": "0.0.0",
