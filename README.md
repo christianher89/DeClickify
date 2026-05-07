@@ -69,10 +69,6 @@ Then load the extension in Chrome:
 # Chrome
 npm run build
 npm run zip
-
-# Firefox
-npm run build:firefox
-npm run zip:firefox
 ```
 
 ## Tech Stack
