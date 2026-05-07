@@ -3,7 +3,45 @@ import {createTooltipController} from "./tooltip.ts";
 import {analyzeHeadline, HeadlineAnalysis} from "./analyzer.ts";
 
 
-export const SUPPORTED_SITES = ["nytimes.com", "foxnews.com", "cnn.com", "buzzfeed.com"] as const;
+export const SUPPORTED_SITES = [
+    "nytimes.com",
+    "foxnews.com",
+    "cnn.com",
+    "buzzfeed.com",
+    "bbc.com",
+    "nbcnews.com",
+    "cbsnews.com",
+    "finance.yahoo.com",
+    "people.com",
+    "msn.com",
+    "usatoday.com",
+    "apnews.com",
+    "nypost.com",
+    "dailymail.com",
+    "cnbc.com",
+    "theguardian.com",
+    "npr.org",
+    "businessinsider.com",
+    "drudgereport.com",
+    "forbes.com",
+    "reuters.com",
+    "thehill.com",
+    "politico.com",
+    "newsweek.com",
+    "aljazeera.com",
+    "huffpost.com",
+    "wsj.com",
+    "washingtonpost.com",
+    "the-sun.com",
+    "breitbart.com",
+    "bloomberg.com",
+    "abcnews.com",
+    "theatlantic.com",
+    "latimes.com",
+    "sfgate.com",
+    "thedailybeast.com",
+    "independent.co.uk",
+] as const;
 export type SupportedSite = typeof SUPPORTED_SITES[number];
 
 const MAX_CACHED_HEADLINES = 20;
@@ -16,7 +54,6 @@ export default defineContentScript({
         if (!site) {
             return;
         }
-
 
         const tooltip = createTooltipController();
         const cachedAnalyses = new Map<string, HeadlineAnalysis>();
