@@ -1,5 +1,12 @@
 import {SUPPORTED_SITES, SupportedSite} from "@/entrypoints/content/index.ts";
 
+/**
+ * Site-specific selectors used to locate the nearest story/article container
+ * around a hovered anchor element.
+ *
+ * The container is used as a signal that a link is part of a story card,
+ * article list, or homepage news module.
+ */
 const STORY_CONTAINER_SELECTORS: Record<SupportedSite, string> = {
     "nytimes.com": "article, .story-wrapper, .story-body, section[class*='story'], div[class*='story']",
     "foxnews.com": "article.article, article, [class*='article'], [class*='story']",
@@ -40,6 +47,10 @@ const STORY_CONTAINER_SELECTORS: Record<SupportedSite, string> = {
     "independent.co.uk": "article, li, [class*='content'], [class*='title'], [class*='story'], [class*='card']",
 };
 
+/**
+ * Generic text snippets that are typically not article headlines.
+ * Used both for direct exclusion and short-circuit validation.
+ */
 const EXCLUDED_TEXT_PATTERNS = [
     /skip advertisement/i,
     /^skip to /i,
@@ -62,6 +73,9 @@ const EXCLUDED_TEXT_PATTERNS = [
     /^the amount of the post comments:/i,
 ];
 
+/**
+ * Credit/byline-like text that should not be treated as the headline itself.
+ */
 const CREDIT_TEXT_PATTERNS = [
     /associated press/i,
     /reuters/i,
@@ -72,6 +86,9 @@ const CREDIT_TEXT_PATTERNS = [
     /^[^\n]{1,80}\/(?:ap|reuters|getty|cnn|associated press|the new york times)$/i,
 ];
 
+/**
+ * Paths that are typically utility or navigation destinations, not articles.
+ */
 const UTILITY_PATH_PATTERNS = [
     /^\/subscription(?:\/|$)/,
     /^\/account(?:\/|$)/,
@@ -95,6 +112,12 @@ const UTILITY_PATH_PATTERNS = [
     /^\/podcasts?(?:\/|$)/,
 ];
 
+/**
+ * Returns the normalized supported site key from a hostname.
+ *
+ * @param hostname - The current page or link hostname.
+ * @returns The matching supported site suffix, or `null` if unsupported.
+ */
 export function getSupportedSite(hostname: string): SupportedSite | null {
     for (const site of SUPPORTED_SITES) {
         if (hostname.endsWith(site)) {
@@ -105,6 +128,22 @@ export function getSupportedSite(hostname: string): SupportedSite | null {
     return null;
 }
 
+/**
+ * Main entry point for hover classification:
+ * validates an anchor as a likely news headline link for a given site.
+ *
+ * Pipeline:
+ * 1) reject invalid hrefs
+ * 2) resolve and validate article-like URL
+ * 3) inspect DOM context for exclusions
+ * 4) validate displayed text as headline-like
+ * 5) score candidate using generic and site-specific signals
+ * 6) normalize accepted URL
+ *
+ * @param anchor - Hovered `<a>` element.
+ * @param site - Supported site currently being analyzed.
+ * @returns A normalized article URL string, or `null` if not a valid headline target.
+ */
 export function getHoveredHeadlineUrl(anchor: HTMLAnchorElement, site: SupportedSite): string | null {
     const rawHref = anchor.getAttribute("href")?.trim();
     if (!rawHref || isIgnoredHref(rawHref)) {
@@ -134,10 +173,20 @@ export function getHoveredHeadlineUrl(anchor: HTMLAnchorElement, site: Supported
     return normalizeArticleUrl(url);
 }
 
+/**
+ * Returns `true` for links that should be ignored immediately.
+ */
 function isIgnoredHref(href: string): boolean {
     return href.startsWith("#") || /^(javascript:|mailto:|tel:)/i.test(href);
 }
 
+/**
+ * Parses and validates a link as an article candidate URL for the provided site.
+ *
+ * @param href - Raw link href (absolute or relative).
+ * @param site - Site context for allow-list/path heuristics.
+ * @returns Parsed URL when valid, otherwise `null`.
+ */
 function toArticleUrl(href: string, site: SupportedSite): URL | null {
     let url: URL;
 
@@ -158,10 +207,19 @@ function toArticleUrl(href: string, site: SupportedSite): URL | null {
     return url;
 }
 
+/**
+ * Finds the nearest story container around an anchor for the current site.
+ */
 function getStoryContainer(anchor: HTMLAnchorElement, site: SupportedSite): Element | null {
     return anchor.closest(STORY_CONTAINER_SELECTORS[site]);
 }
 
+/**
+ * Applies context-level exclusions that indicate non-headline links:
+ * bylines, ads, nav/footer links, pagination, and site-specific false positives.
+ *
+ * @returns `true` when this anchor should be rejected.
+ */
 function isExcludedContext(anchor: HTMLAnchorElement, storyContainer: Element | null,
                            url: URL, site: SupportedSite): boolean {
     const rawText = cleanText(anchor.textContent ?? "");
@@ -219,6 +277,10 @@ function isExcludedContext(anchor: HTMLAnchorElement, storyContainer: Element | 
     return false;
 }
 
+/**
+ * Extracts best-effort headline text from an anchor.
+ * Prefers nearby heading tags over raw anchor text.
+ */
 function getHeadlineText(anchor: HTMLAnchorElement): string {
     const heading = anchor.querySelector("h1, h2, h3, h4, h5, h6") ?? anchor.closest("h1, h2, h3, h4, h5, h6");
     if (heading) {
@@ -227,6 +289,10 @@ function getHeadlineText(anchor: HTMLAnchorElement): string {
     return cleanText(anchor.textContent ?? "");
 }
 
+/**
+ * Lightweight headline text quality gate.
+ * Rejects empty, utility-like, or too-short text fragments.
+ */
 function isHeadlineLikeText(text: string): boolean {
     if (!text
         || EXCLUDED_TEXT_PATTERNS.some((pattern) => pattern.test(text))) {
@@ -245,6 +311,14 @@ function isHeadlineLikeText(text: string): boolean {
     return !(uppercaseRatio > 0.8 && words.length <= 4 && text.length < 26);
 }
 
+/**
+ * Computes a confidence score for a headline candidate using:
+ * - generic structural signals (main/article/heading/container)
+ * - URL/article-path signals
+ * - site-specific CSS/path heuristics
+ *
+ * @returns Integer score; callers enforce threshold.
+ */
 function scoreHeadlineCandidate(anchor: HTMLAnchorElement, storyContainer: Element | null,
                                 headlineText: string, url: URL, site: SupportedSite): number {
     let score = 0;
@@ -371,6 +445,12 @@ function scoreHeadlineCandidate(anchor: HTMLAnchorElement, storyContainer: Eleme
     return score;
 }
 
+/**
+ * Site-aware URL path classifier for article-like pages.
+ *
+ * Uses strict per-site URL templates when known and a permissive fallback
+ * heuristic for unsupported/less-structured patterns.
+ */
 function looksLikeArticlePath(url: URL, site: SupportedSite): boolean {
     const segments = getPathSegments(url);
     const lastSegment = segments.at(-1) ?? "";
@@ -486,6 +566,10 @@ function looksLikeArticlePath(url: URL, site: SupportedSite): boolean {
     return segments.length >= 2 && (lastSegment.includes("-") || /\d/.test(url.pathname) || lastSegment.endsWith(".html") || lastSegment.length >= 12);
 }
 
+/**
+ * Returns a normalized URL string by removing hash fragments and
+ * common tracking/query-noise parameters.
+ */
 function normalizeArticleUrl(url: URL): string {
     const normalized = new URL(url.toString());
 
@@ -500,6 +584,11 @@ function normalizeArticleUrl(url: URL): string {
     return normalized.toString();
 }
 
+/**
+ * Validates links match current site.
+ *
+ * `drudgereport.com` is intentionally special-cased to allow external links.
+ */
 function isAllowedHeadlineTarget(url: URL, site: SupportedSite): boolean {
     if (site === "drudgereport.com") {
         return normalizeHostname(url.hostname) !== "drudgereport.com";
@@ -516,16 +605,25 @@ function normalizeHostname(hostname: string): string {
     return hostname.replace(/^www\./, "").toLowerCase();
 }
 
+/**
+ * Extracts key identifying attributes into a searchable text blob.
+ */
 function getAttributeBlob(element: Element): string {
     return [element.className, element.id, element.getAttribute("aria-label")]
         .filter((value): value is string => typeof value === "string" && value.length > 0)
         .join(" ");
 }
 
+/**
+ * Sanitizes raw text by stripping HTML-like tags and collapsing whitespace.
+ */
 function cleanText(value: string): string {
     return value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Computes uppercase-letter ratio over alphabetic characters only.
+ */
 function getUppercaseRatio(value: string): number {
     const letters = value.match(/[A-Za-z]/g) ?? [];
 
@@ -537,6 +635,10 @@ function getUppercaseRatio(value: string): number {
     return uppercaseLetters.length / letters.length;
 }
 
+/**
+ * Heuristic detector for byline-like personal names
+ * (e.g., "Jane Doe", "John A. Smith").
+ */
 function isLikelyByline(text: string): boolean {
     return /^[A-Z][a-z'’.-]+(?: [A-Z][a-z'’.-]+){1,2}$/.test(text);
 }

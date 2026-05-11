@@ -1,14 +1,41 @@
 const TOOLTIP_ID = "declickify-tooltip";
 const TOOLTIP_STYLE_ID = "declickify-tooltip-styles";
 
+/**
+ * Controller API for managing content-script tooltip lifecycle and content.
+ */
 export type TooltipController = {
+    /**
+     * Shows a loading state while headline analysis is in progress.
+     */
     showLoading: (anchor: HTMLAnchorElement) => void;
+
+    /**
+     * Shows the rewritten headline and optional clickbait score.
+     */
     showHeadline: (anchor: HTMLAnchorElement, headline: string, clickbaitScore: number | null) => void;
+
+    /**
+     * Shows a "not clickbait" message for a supported headline.
+     */
     showNotClickbait: (anchor: HTMLAnchorElement) => void;
     hide: () => void;
+
+    /**
+     * Repositions the tooltip relative to the provided anchor element.
+     */
     reposition: (anchor: HTMLAnchorElement) => void;
 };
 
+/**
+ * Creates and returns a tooltip controller used by the content script.
+ *
+ * The controller:
+ * - injects tooltip styles (once),
+ * - creates tooltip DOM nodes,
+ * - exposes methods to show loading/result states,
+ * - keeps tooltip positioned near the hovered link.
+ */
 export function createTooltipController(): TooltipController {
     injectTooltipStyles();
 
@@ -37,10 +64,16 @@ export function createTooltipController(): TooltipController {
     tooltip.append(badge, title, body, scores, loadingBar);
     document.documentElement.append(tooltip);
 
+    /**
+     * Toggles tooltip visibility via a data attribute consumed by CSS.
+     */
     const setVisible = (visible: boolean) => {
         tooltip.dataset.visible = visible ? "true" : "false";
     };
 
+    /**
+     * Positions the tooltip near the anchor while keeping it inside viewport bounds.
+     */
     const updatePosition = (anchor: HTMLAnchorElement) => {
         const rect = anchor.getBoundingClientRect();
         const spacing = 12;
@@ -114,6 +147,14 @@ export function createTooltipController(): TooltipController {
     };
 }
 
+/**
+ * Injects tooltip CSS into the page once.
+ *
+ * The generated styles cover:
+ * - tooltip layout and animation,
+ * - semantic sections (badge, title, body, scores),
+ * - loading shimmer/progress animation.
+ */
 function injectTooltipStyles(): void {
     if (document.getElementById(TOOLTIP_STYLE_ID)) {
         return;
@@ -206,4 +247,3 @@ function injectTooltipStyles(): void {
 
     document.head.append(style);
 }
-
